@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Greffier</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2315324A'/><path d='M6 10h9M19 10h7M10 16h12M6 22h5M15 22h11' stroke='white' stroke-width='3' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<aside id="rail">
+  <a class="marque" href="#/">Greffier</a>
+  <button class="principal large" data-va="#/nouvelle">Nouvelle réunion</button>
+  <form id="fcherche" role="search"><input id="q" type="search" placeholder="Chercher partout" aria-label="Chercher dans toutes les réunions"></form>
+  <nav id="liste" aria-label="Réunions"></nav>
+  <a id="prog" href="#/bienvenue" hidden></a>
+  <div class="bas"><a href="#/voix">Voix mémorisées</a><a href="#/reglages">Réglages</a></div>
+</aside>
+<main id="page" tabindex="-1"></main>
+<div id="bulle" role="dialog" aria-label="Intervenant" hidden></div>
+<div id="avis" role="status" aria-live="polite"></div>
+<script src="/static/app.js"></script>
+</body></html>

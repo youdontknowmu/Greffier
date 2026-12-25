@@ -1,0 +1,10 @@
+construction/
+donnees/
+modeles/
+__pycache__/
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.db
+reglages.json
