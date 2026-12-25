@@ -80,6 +80,8 @@ def telecharge(url, dest, taille, avance):
                 raise OSError(f"{recu} octets reçus sur {taille}")
         except OSError as e:                          # URLError et HTTPError en font partie
             print(time.strftime("%Y-%m-%d %H:%M:%S"), f"téléchargement de {nom} par {moyen} :", repr(e), flush=True)
+            if getattr(e, "code", None) in (404, 410):
+                raise RuntimeError(f"{nom} n'est pas disponible à cette adresse.")
             if getattr(e, "errno", None) == 28 or getattr(e, "winerror", None) == 112:
                 raise RuntimeError("Il n'y a plus assez de place sur le disque.")
             if isinstance(e, PermissionError):
