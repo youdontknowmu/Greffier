@@ -27,7 +27,9 @@ Prévenez les participants que vous enregistrez. Une empreinte vocale est une do
 
 ## Construire
 
-`./construire.sh` sous Linux (demande `makensis`). Le code est dans `app/`, le lanceur dans `Greffier.pyw`.
+`./construire.sh 2.2.0` sous Linux (demande `makensis`). Le code est dans `app/`, le lanceur dans `Greffier.pyw`.
+
+À chaque envoi sur `main`, GitHub construit l'installateur et l'essaie sur un vrai Windows. Pour publier une version : onglet Actions, « Greffier », « Run workflow », puis le numéro. Rien n'est publié si l'essai échoue.
 
 ## Composants
 

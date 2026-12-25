@@ -1,0 +1,57 @@
+name: Greffier
+
+# À chaque envoi sur main : construit l'installateur et l'essaie sur un vrai Windows.
+# Pour publier une version : onglet Actions, « Greffier », « Run workflow », puis saisir le numéro (2.2.0).
+on:
+  push:
+    branches: [ main ]
+    paths-ignore: [ "*.md" ]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Numéro de la version à publier, par exemple 2.2.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q nsis
+      - run: ./construire.sh "${VERSION:-0.0.1}"
+        env:
+          VERSION: ${{ inputs.version }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Greffier-Installation
+          path: construction/Greffier-Installation.exe
+
+  essai-windows:
+    needs: construire
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Greffier-Installation
+      - shell: pwsh
+        run: ./essais/essai_windows.ps1
+
+  publier:
+    needs: essai-windows
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Greffier-Installation
+      - run: gh release create "v$VERSION" Greffier-Installation.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Greffier $VERSION" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}

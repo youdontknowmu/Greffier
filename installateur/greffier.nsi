@@ -1,4 +1,7 @@
 ﻿Unicode true
+!ifndef VERSION
+  !define VERSION "2.2.0"
+!endif
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "LogicLib.nsh"
@@ -25,10 +28,10 @@ BrandingText " "
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "French"
-VIProductVersion "2.2.0.0"
+VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=1036 "ProductName" "Greffier"
 VIAddVersionKey /LANG=1036 "FileDescription" "Installation de Greffier"
-VIAddVersionKey /LANG=1036 "FileVersion" "2.2.0"
+VIAddVersionKey /LANG=1036 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1036 "LegalCopyright" "Usage personnel"
 
 Function Ouvrir
@@ -72,7 +75,7 @@ Section
   WriteUninstaller "$INSTDIR\Desinstaller.exe"
   WriteRegStr HKCU "${CLE}" "DisplayName" "Greffier"
   WriteRegStr HKCU "${CLE}" "DisplayIcon" "$INSTDIR\greffier.ico"
-  WriteRegStr HKCU "${CLE}" "DisplayVersion" "2.2.0"
+  WriteRegStr HKCU "${CLE}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${CLE}" "UninstallString" '"$INSTDIR\Desinstaller.exe"'
   WriteRegStr HKCU "${CLE}" "QuietUninstallString" '"$INSTDIR\Desinstaller.exe" /S'
   WriteRegDWORD HKCU "${CLE}" "NoModify" 1
