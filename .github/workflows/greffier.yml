@@ -1,10 +1,13 @@
 name: Greffier
 
 # À chaque envoi sur main : construit l'installateur et l'essaie sur un vrai Windows.
-# Pour publier une version : onglet Actions, « Greffier », « Run workflow », puis saisir le numéro (2.2.0).
+# Pour publier une version, au choix :
+# - envoyer un tag « v2.2.0 » ;
+# - onglet Actions, « Greffier », « Run workflow », puis saisir le numéro (2.2.0).
 on:
   push:
     branches: [ main ]
+    tags: [ "v*" ]
     paths-ignore: [ "*.md" ]
   workflow_dispatch:
     inputs:
@@ -21,7 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -q && sudo apt-get install -y -q nsis
-      - run: ./construire.sh "${VERSION:-0.0.1}"
+      - run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="${GITHUB_REF_NAME#v}"; fi
+          ./construire.sh "${VERSION:-0.0.1}"
         env:
           VERSION: ${{ inputs.version }}
       - uses: actions/upload-artifact@v4
@@ -43,7 +48,7 @@ jobs:
 
   publier:
     needs: essai-windows
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -51,7 +56,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Greffier-Installation
-      - run: gh release create "v$VERSION" Greffier-Installation.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Greffier $VERSION" --generate-notes
+      - run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="${GITHUB_REF_NAME#v}"; fi
+          gh release create "v$VERSION" Greffier-Installation.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Greffier $VERSION" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
