@@ -29,7 +29,7 @@ addEventListener("beforeunload",e=>{if(dir)e.preventDefault()});
 let ancienHash="";
 async function route(){
   if(dir&&location.hash!=="#/nouvelle"){history.replaceState(null,"",ancienHash);avis("Un enregistrement est en cours. Terminez-le avant de changer de page.");return}
-  ancienHash=location.hash;const j=++jeton;ferme();if(A){A.pause();A=null}M=null;
+  ancienHash=location.hash;const j=++jeton;ferme();finEssaiMicro();if(A){A.pause();A=null}M=null;
   const[,p,x]=location.hash.split("/");
   try{const l=await liste(),ins=await suitInstall();if(j!==jeton)return;
     if(p==="bienvenue"||(!p&&(!ins.ecoute_prete||!ins.choix_fait)))return await vueBienvenue();
@@ -38,6 +38,31 @@ async function route(){
     else if(p==="nouvelle"||!l.length)await vueNouvelle();else location.hash="#/reunion/"+l[0].id;
   }catch(e){page.innerHTML=`<div class="colonne"><h1>Cette page n'a pas pu s'ouvrir</h1><p>${esc(e.message)}</p></div>`}}
 addEventListener("hashchange",route);
+
+/* ---------- micro ---------- */
+const nomMicro=t=>t.replace(/^(par défaut|default|défaut)\s*[-–]\s*/i,"");
+async function micros(){const l=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput"&&d.deviceId!=="communications"&&d.label);
+  return{defaut:l.find(d=>d.deviceId==="default"),liste:l.filter(d=>d.deviceId!=="default")}}
+// Ouvre le micro demandé et lui seul : jamais un autre à sa place sans le dire.
+async function ouvreMicro(choisi,echo){
+  const prend=id=>navigator.mediaDevices.getUserMedia({audio:{...(id?{deviceId:{exact:id}}:{}),echoCancellation:echo,noiseSuppression:false,autoGainControl:true}});
+  try{try{return await prend(choisi.id)}catch(e){if(!choisi.id||!["OverconstrainedError","NotFoundError"].includes(e.name))throw e;
+      if(!(await micros()).liste.length)(await prend("")).getTracks().forEach(t=>t.stop());   // noms cachés tant que l'accès n'est pas accordé
+      const d=(await micros()).liste.find(d=>d.label===choisi.nom);if(!d||d.deviceId===choisi.id)throw e;return await prend(d.deviceId)}}
+  catch(e){throw new Error(e.name==="NotAllowedError"?"L'accès au micro est refusé. Autorisez-le dans cette fenêtre et dans Paramètres Windows, Confidentialité, Microphone."
+    :e.name==="NotReadableError"?"Ce micro ne répond pas. Une autre application l'utilise peut-être : fermez-la ou choisissez un autre micro."
+    :choisi.id?`Le micro « ${choisi.nom} » n'est pas branché. Rebranchez-le ou choisissez-en un autre.`:"Aucun micro n'a été trouvé. Branchez-en un, puis réessayez.")}}
+let essaiM=null;
+function finEssaiMicro(){const e=essaiM;essaiM=null;if(!e)return;e.fini=true;clearInterval(e.t);e.flux?.getTracks().forEach(t=>t.stop());e.cx?.close();
+  const n=$("#nivmic");if(n){n.hidden=true;$("i",n).style.width=0;$("#testmic").textContent="Tester le micro";$("#etatmic").textContent=""}}
+async function essaieMicro(choisi){finEssaiMicro();const e=essaiM={};$("#testmic").textContent="Arrêter le test";
+  try{const flux=await ouvreMicro(choisi,false);if(e.fini)return flux.getTracks().forEach(t=>t.stop());
+    e.flux=flux;e.cx=new AudioContext();const an=e.cx.createAnalyser();e.cx.createMediaStreamSource(flux).connect(an);await e.cx.resume();if(e.fini)return;
+    const buf=new Float32Array(an.fftSize),nom=nomMicro(flux.getAudioTracks()[0].label);let muet=performance.now(),vu=false;$("#nivmic").hidden=false;
+    flux.getAudioTracks()[0].onended=()=>{if(!e.fini){finEssaiMicro();avis("Ce micro vient d'être débranché.")}};
+    e.t=setInterval(()=>{an.getFloatTimeDomainData(buf);let m=0;for(const x of buf)m=Math.max(m,Math.abs(x));if(m>.01){muet=performance.now();vu=true}
+      $("#nivmic i").style.width=Math.min(100,m*140)+"%";const t=performance.now()-muet>5000?`Aucun son sur ${nom}. Essayez un autre micro.`:vu?`${nom} capte bien le son.`:"Parlez : la barre doit bouger.",z=$("#etatmic");if(z.textContent!==t)z.textContent=t},120);
+  }catch(x){if(!e.fini){finEssaiMicro();throw x}}}
 
 /* ---------- nouvelle réunion ---------- */
 async function vueNouvelle(){const g=await api("/api/reglages");let mode="salle";
@@ -49,6 +74,7 @@ async function vueNouvelle(){const g=await api("/api/reglages");let mode="salle"
    <button data-m="fichier"><b>Fichier audio</b><span>Dictaphone du téléphone, vidéo, MP3…</span></button></div>
   <form id="fn"><div class="depot champ" hidden><input type="file" id="fic" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.opus,.aac,.amr,.3gp,.mkv"><label for="fic">Choisir un fichier</label> ou le déposer ici<p class="aide" id="nomfic"></p></div>
   <p class="note" id="info"></p>
+  <div class="champ" id="chmic"><label for="mic">Micro</label><div class="micro"><select id="mic"></select><button type="button" id="testmic">Tester le micro</button></div><div class="niveau" id="nivmic" hidden><i></i></div><p class="aide" id="etatmic" role="status"></p><p class="aide alerte" id="absmic" hidden></p></div>
   <div class="champ"><label for="ti">Titre</label><input id="ti" placeholder="Réunion de chantier n° 12"></div>
   <div class="duo"><div class="champ"><label for="da">Date</label><input type="date" id="da" value="${aujourdhui()}"></div>
   <div class="champ"><label for="nb">Nombre de participants</label><input type="number" id="nb" min="1" max="30" placeholder="Détecté automatiquement"></div></div>
@@ -57,22 +83,32 @@ async function vueNouvelle(){const g=await api("/api/reglages");let mode="salle"
   const infos={salle:"Prévenez les participants que la réunion est enregistrée. Placez le micro au centre de la table.",
    teams:"Prévenez les participants que la réunion est enregistrée. Le navigateur demandera quoi partager : choisissez « Écran entier » et activez le partage du son. Un casque évite les échos.",
    fichier:"Le fichier est copié dans Greffier, l'original n'est pas modifié."};
-  const choix=m=>{mode=m;$$(".voies button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===m));$(".depot").hidden=m!=="fichier";$("#info").textContent=infos[m];$("#go").textContent=m==="fichier"?"Traiter le fichier":"Démarrer l'enregistrement"};
+  const choix=m=>{mode=m;$$(".voies button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===m));$(".depot").hidden=m!=="fichier";$("#chmic").hidden=m==="fichier";if(m==="fichier")finEssaiMicro();$("#info").textContent=infos[m];$("#go").textContent=m==="fichier"?"Traiter le fichier":"Démarrer l'enregistrement"};
   $$(".voies button").forEach(b=>b.onclick=()=>choix(b.dataset.m));choix("salle");
+  let choisi={id:g.micro_id,nom:g.micro_nom};
+  const remplit=async()=>{const s=$("#mic");if(!s)return;const{defaut,liste}=await micros();if(!$("#mic"))return;let ici={id:"",nom:""},absent="";
+    if(choisi.id){const d=liste.find(d=>d.deviceId===choisi.id)||liste.find(d=>d.label===choisi.nom);if(d)ici={id:d.deviceId,nom:d.label};else if(liste.length)absent=choisi.nom;else ici=choisi}
+    const o=(id,t)=>`<option value="${esc(id)}">${esc(t)}</option>`;
+    s.innerHTML=o("","Micro par défaut de Windows"+(defaut?` : ${nomMicro(defaut.label)}`:""))+liste.map(d=>o(d.deviceId,d.label)).join("")+(ici.id&&!liste.length?o(ici.id,ici.nom):"")+(liste.length?"":`<option disabled>Testez le micro pour voir les autres</option>`);
+    s.value=ici.id;s._ici=ici;$("#absmic").hidden=!absent;$("#absmic").textContent=absent?`« ${absent} » n'est pas branché : le micro par défaut sera utilisé.`:""};
+  await remplit();navigator.mediaDevices.ondevicechange=()=>remplit();
+  const teste=essai(async()=>{try{await essaieMicro($("#mic")._ici)}finally{await remplit()}});
+  $("#testmic").onclick=()=>essaiM?finEssaiMicro():teste();
+  $("#mic").onchange=essai(async()=>{const s=$("#mic");choisi={id:s.value,nom:s.value?s.selectedOptions[0].textContent:""};s._ici=choisi;$("#absmic").hidden=true;teste();await api("/api/reglages",{json:{micro_id:choisi.id,micro_nom:choisi.nom}})});
   const d=$(".depot"),fic=$("#fic");let fichier=null;const pris=f=>{if(!f)return;fichier=f;$("#nomfic").textContent=`${f.name} (${(f.size/1048576).toFixed(1).replace(".",",")} Mo)`;if(!$("#ti").value)$("#ti").value=f.name.replace(/\.[^.]+$/,"")};
   fic.onchange=()=>pris(fic.files[0]);d.ondragover=e=>{e.preventDefault();d.classList.add("sur")};d.ondragleave=()=>d.classList.remove("sur");d.ondrop=e=>{e.preventDefault();d.classList.remove("sur");pris(e.dataTransfer.files[0])};
   $("#fn").onsubmit=async e=>{e.preventDefault();const b=$("#go");b.disabled=true;const v={titre:$("#ti").value,date:$("#da").value,contexte:$("#co").value,nombre:$("#nb").value||0,moteur:g.moteur};
     try{if(mode==="fichier"){if(!fichier)throw new Error("Choisissez d'abord un fichier audio.");b.textContent="Copie du fichier…";const f=new FormData();f.append("fichier",fichier);for(const k in v)f.append(k,v[k]);const r=await api("/api/reunions",{method:"POST",body:f});location.hash="#/reunion/"+r.id}
-    else await enregistre(mode,v)}catch(x){avis(x.message);b.disabled=false;choix(mode)}}}
+    else{const mic=$("#mic")._ici;finEssaiMicro();await enregistre(mode,v,mic)}}catch(x){avis(x.message);b.disabled=false;choix(mode);remplit()}}}
 
 /* ---------- enregistrement ---------- */
-async function enregistre(mode,v){
-  const flux=[];let ecran=null;
+async function enregistre(mode,v,mic){
+  const flux=[];let ecran=null,nom="";
   const stop=()=>flux.forEach(f=>f.getTracks().forEach(t=>t.stop()));
   try{
     if(mode==="teams"){try{ecran=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{suppressLocalAudioPlayback:false},systemAudio:"include"})}catch{throw new Error("Le partage a été annulé. Il est nécessaire pour enregistrer le son de Teams.")}
       flux.push(ecran);if(!ecran.getAudioTracks().length)throw new Error("Le son du PC n'est pas partagé. Recommencez et activez l'option de partage du son.")}
-    try{flux.push(await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:mode==="teams",noiseSuppression:false,autoGainControl:true}}))}catch{throw new Error("Le micro n'est pas accessible. Autorisez-le dans le navigateur et vérifiez qu'il est branché.")}
+    const f=await ouvreMicro(mic,mode==="teams");flux.push(f);nom=nomMicro(f.getAudioTracks()[0].label);
   }catch(e){stop();throw e}
   const cx=new AudioContext(),sortie=cx.createMediaStreamDestination(),an=cx.createAnalyser();await cx.resume();
   flux.forEach(f=>{const s=cx.createMediaStreamSource(new MediaStream(f.getAudioTracks()));s.connect(sortie);s.connect(an)});
@@ -84,7 +120,7 @@ async function enregistre(mode,v){
   const pousse=()=>envoi??=(async()=>{while(file.length){try{await api(`/api/enregistrement/${id}/morceau`,{method:"POST",body:file[0]});file.shift();if(pb){pb=false;avis("La sauvegarde a repris.")}}catch(e){if(!pb){pb=true;avis("Sauvegarde en attente. "+e.message)}await new Promise(r=>setTimeout(r,2000))}}envoi=null})();
   r.ondataavailable=e=>{if(e.data.size){file.push(e.data);pousse()}};
   let ecoule=0,t0=performance.now(),pause=false;dir=r;r.start(5000);
-  page.innerHTML=`<div class="colonne direct"><h1>${esc(v.titre||"Réunion en cours")}</h1><time>0:00</time><div class="niveau"><i></i></div><p class="aide" id="etatson">Le niveau doit bouger quand quelqu'un parle.</p>
+  page.innerHTML=`<div class="colonne direct"><h1>${esc(v.titre||"Réunion en cours")}</h1><time>0:00</time><div class="niveau"><i></i></div><p class="aide" id="etatson">Le niveau doit bouger quand quelqu'un parle.</p><p class="aide">Micro : ${esc(nom)}${mode==="teams"?", avec le son du PC":""}</p>
    <p style="margin-top:26px"><button id="pau">Mettre en pause</button> <button class="principal" id="fin">Terminer et transcrire</button></p></div>`;
   const buf=new Float32Array(an.fftSize);let muet=performance.now();
   const boucle=setInterval(()=>{an.getFloatTimeDomainData(buf);let m=0;for(const x of buf)m=Math.max(m,Math.abs(x));if(m>.01||pause)muet=performance.now();

@@ -1,6 +1,6 @@
 ﻿Unicode true
 !ifndef VERSION
-  !define VERSION "2.2.1"
+  !define VERSION "2.2.2"
 !endif
 !include "MUI2.nsh"
 !include "x64.nsh"

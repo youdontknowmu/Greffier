@@ -3,6 +3,7 @@
 Enregistre ou importe une réunion, la transcrit, distingue les voix et rédige le compte rendu.
 
 - **Ouvrir** : icône Greffier sur le Bureau ou dans le menu Démarrer. **Quitter** : fermez la fenêtre. Un traitement en cours se termine avant l'arrêt.
+- **Micro** : il se choisit et s'essaie sur l'écran « Nouvelle réunion ». Le choix est gardé pour la fois suivante.
 - **Données** : `%LOCALAPPDATA%\Greffier\donnees` (audio, textes, voix mémorisées, réglages). Les clés API y sont en clair. Copiez ce dossier pour une sauvegarde.
 - **En cas de problème** : `%LOCALAPPDATA%\Greffier\journal.txt`.
 - **Désinstaller** : Paramètres de Windows, Applications. Ollama, installé à part pour la rédaction locale, se désinstalle au même endroit.
