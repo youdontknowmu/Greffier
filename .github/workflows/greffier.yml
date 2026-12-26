@@ -1,19 +1,16 @@
 name: Greffier
 
-# À chaque envoi sur main : construit l'installateur et l'essaie sur un vrai Windows.
-# Pour publier une version, au choix :
-# - envoyer un tag « v2.2.0 » ;
-# - onglet Actions, « Greffier », « Run workflow », puis saisir le numéro (2.2.0).
+# À chaque envoi sur main et à chaque PR : construit l'installateur et l'essaie sur un vrai Windows.
+# Pour publier une version : une PR qui change version.json et ajoute releases/vX.Y.Z.md.
+# Sa fusion sur main crée le tag et la version, une fois l'essai Windows réussi.
+# Une version déjà publiée n'est jamais refaite. « Run workflow » relance une publication interrompue.
 on:
   push:
     branches: [ main ]
-    tags: [ "v*" ]
     paths-ignore: [ "*.md" ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Numéro de la version à publier, par exemple 2.2.0"
-        required: true
 
 permissions:
   contents: read
@@ -23,12 +20,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Vérifier le numéro et les notes de version
+        run: |
+          V=$(jq -er .version version.json)
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Numéro de version incorrect dans version.json"; exit 1; }
+          [ -s "releases/v$V.md" ] || { echo "::error::Notes manquantes : releases/v$V.md"; exit 1; }
       - run: sudo apt-get update -q && sudo apt-get install -y -q nsis
-      - run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="${GITHUB_REF_NAME#v}"; fi
-          ./construire.sh "${VERSION:-0.0.1}"
-        env:
-          VERSION: ${{ inputs.version }}
+      - run: ./construire.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Greffier-Installation
@@ -48,17 +46,19 @@ jobs:
 
   publier:
     needs: essai-windows
-    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: Greffier-Installation
-      - run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="${GITHUB_REF_NAME#v}"; fi
-          gh release create "v$VERSION" Greffier-Installation.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Greffier $VERSION" --generate-notes
+      - name: Créer la version si elle n'existe pas encore
+        run: |
+          V=$(jq -er .version version.json)
+          if gh release view "v$V" >/dev/null 2>&1; then echo "La version $V existe déjà."; exit 0; fi
+          gh release create "v$V" Greffier-Installation.exe --target "$GITHUB_SHA" --title "Greffier $V" --notes-file "releases/v$V.md"
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
