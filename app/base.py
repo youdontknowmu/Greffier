@@ -63,7 +63,8 @@ def maj(rid, **k):
 DEFAUT = {"moteur": "local", "redacteur": "ollama", "ollama_url": "http://127.0.0.1:11434",
           "ollama_modele": "gemma4:12b", "ollama_contexte": 24576,
           "claude_cle": "", "claude_modele": "claude-sonnet-5-6",
-          "mistral_cle": "", "mistral_modele": "mistral-medium-latest", "vocabulaire": "", "choix_fait": ""}
+          "mistral_cle": "", "mistral_modele": "mistral-medium-latest", "vocabulaire": "", "choix_fait": "",
+          "micro_id": "", "micro_nom": ""}
 CLES = ("claude_cle", "mistral_cle")
 _fic = DONNEES / "reglages.json"
 
