@@ -66,10 +66,19 @@ def principal():
     import uvicorn
     import installation, serveur
     serveur.demarre()
-    srv = uvicorn.Server(uvicorn.Config(serveur.app, host="127.0.0.1", port=port, log_level="warning", log_config=None))
+    srv = uvicorn.Server(uvicorn.Config(serveur.app, host="127.0.0.1", port=port, log_level="warning", log_config=None,
+                                       timeout_graceful_shutdown=5))
 
     def arret():
         srv.should_exit = True
+
+        def force():                      # une connexion restée ouverte ne doit pas laisser Greffier tourner sans fenêtre
+            print("arrêt forcé")
+            installation.arrete_ollama()
+            os._exit(0)
+        minuterie = threading.Timer(20, force)
+        minuterie.daemon = True
+        minuterie.start()
     threading.Thread(target=serveur.veille, args=(arret,), daemon=True).start()
 
     def ouvre():

@@ -2,7 +2,7 @@
 # Construit construction/Greffier-Installation.exe sous Linux. Demande : makensis (paquet nsis), curl, python3 avec pip.
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION="${1:-2.2.0}"
+VERSION="${1:-2.2.1}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version attendue : 2.2.0"; exit 1; }
 RACINE="$PWD"; mkdir -p construction/modeles
 

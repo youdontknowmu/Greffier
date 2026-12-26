@@ -123,7 +123,7 @@ def fonctionne(dossier):
     """Une version encore inconnue, publiée par le même éditeur : on l'essaie à part avant de l'accepter,
     car un modèle incompatible ferme brutalement le programme."""
     exe = Path(sys.executable)
-    if exe.name.lower() == "pythonw.exe":
+    if sys.platform == "win32":           # Greffier.exe n'a pas de sortie texte
         exe = exe.with_name("python.exe")
     try:
         r = subprocess.run([str(exe), str(Path(__file__).with_name("essai_modele.py")), str(dossier)], stdin=subprocess.DEVNULL,

@@ -34,12 +34,28 @@ try {
   Invoke-WebRequest "$api/reunions/$($r.id)/export.docx" -OutFile essai.docx
   if ((Get-Item essai.docx).Length -lt 5000) { throw "Export Word vide" }
 
-  Invoke-RestMethod "$api/adieu" -Method Post -Headers $h | Out-Null
-  Attends "Fermeture automatique" 150 { -not (Get-Process pythonw -ErrorAction SilentlyContinue) }
+  # Mise à jour par-dessus un Greffier qui tourne : l'installateur doit le fermer lui-même.
+  if (-not (Get-Process Greffier -ErrorAction SilentlyContinue)) { throw "Greffier.exe devrait tourner" }
   Installe
-  Write-Host "Mise à jour : correcte"
+  if (Get-Process Greffier -ErrorAction SilentlyContinue) { throw "Greffier tourne encore après la mise à jour" }
+  Write-Host "Mise à jour pendant que Greffier tourne : correcte"
+  Start-Process "$([Environment]::GetFolderPath('Desktop'))\Greffier.lnk"
+  Attends "Redémarrage" 120 { Invoke-RestMethod "$api/installation" -TimeoutSec 5 }
+  if ((Invoke-RestMethod "$api/reunions").Count -ne 3) { throw "Des réunions ont disparu" }
+
+  Invoke-RestMethod "$api/adieu" -Method Post -Headers $h | Out-Null
+  Attends "Fermeture automatique" 150 { -not (Get-Process Greffier -ErrorAction SilentlyContinue) }
+  # Un fichier retenu par un autre programme (antivirus, processus fantôme) ne doit pas bloquer la mise à jour.
+  $verrou = [IO.File]::Open("$prog\programme\python\Greffier.exe", "Open", "Read", "None")
+  try {
+    Installe
+    Start-Process "$([Environment]::GetFolderPath('Desktop'))\Greffier.lnk"
+    Attends "Démarrage malgré un fichier bloqué" 120 { Invoke-RestMethod "$api/installation" -TimeoutSec 5 }
+    Write-Host "  lancé depuis $((Get-Process Greffier).Path)"
+  } finally { $verrou.Close() }
   Start-Process "$prog\Desinstaller.exe" -ArgumentList "/S" -Wait
-  Attends "Désinstallation" 60 { -not (Test-Path "$prog\python") }
+  if (Get-Process Greffier -ErrorAction SilentlyContinue) { throw "Greffier tourne encore après la désinstallation" }
+  Attends "Désinstallation" 60 { -not (Test-Path "$prog\programme*") }
   if (-not (Test-Path "$data\donnees\greffier.db")) { throw "Les réunions n'ont pas été conservées" }
   Write-Host "Tout est correct."
 } finally {
